@@ -1,0 +1,8 @@
+{
+  "name": "VIRSA — Handmade Luxury Women's Bags",
+  "description": "VIRSA — Handmade with Love. Discover artisanal handmade crochet bags, mini crochet crossbodies, and woven shoulder totes crafted with timeless elegance.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
