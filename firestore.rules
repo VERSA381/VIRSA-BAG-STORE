@@ -100,7 +100,7 @@ service cloud.firestore {
       data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
       data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 100 && data.slug.matches('^[a-z0-9\\-]+$') &&
       data.description is string && data.description.size() <= 500 &&
-      data.image is string && data.image.size() <= 1000 &&
+      data.image is string && data.image.size() <= 250000 &&
       data.displayOrder is int && data.displayOrder >= 0 && data.displayOrder <= 100 &&
       data.isActive is bool;
     }

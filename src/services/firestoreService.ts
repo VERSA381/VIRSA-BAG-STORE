@@ -15,14 +15,12 @@ import {
   writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
 import type { User } from 'firebase/auth';
 import {
   BOOTSTRAP_ADMIN_EMAIL,
   OperationType,
   db,
   handleFirestoreError,
-  storage,
 } from '../lib/firebase';
 import {
   SEED_CATEGORIES,
@@ -522,47 +520,98 @@ export async function lookupOrderTracking(orderNumber: string): Promise<OrderTra
 }
 
 // ---------------------------------------------------------------------------
-// Admin Product CRUD & Firebase Storage Image Upload
+// Admin Product CRUD & Free Built-In Image Optimization (No Billing Needed)
 // ---------------------------------------------------------------------------
 
-export async function uploadProductImage(
+async function compressImageToDataUrl(
   file: File,
-  productId: string,
-  variantId: string,
+  maxDimension: number,
+  maxChars: number,
   onProgress?: (pct: number) => void,
 ): Promise<string> {
   if (!file.type.startsWith('image/')) {
     throw new Error('Only image files (JPG, PNG, WebP) are supported.');
   }
-  if (file.size > 5 * 1024 * 1024) {
-    throw new Error('Image size must be 5 MB or smaller.');
+  if (file.size > 15 * 1024 * 1024) {
+    throw new Error('Please choose an image smaller than 15 MB.');
   }
-  const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-  const storageRef = ref(
-    storage,
-    `products/${sanitizeId(productId)}/${sanitizeId(variantId)}/${Date.now()}_${cleanName}`,
-  );
 
-  return new Promise((resolve, reject) => {
-    const uploadTask = uploadBytesResumable(storageRef, file);
-    uploadTask.on(
-      'state_changed',
-      (snapshot) => {
-        if (onProgress && snapshot.totalBytes > 0) {
-          onProgress(Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100));
+  onProgress?.(20);
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const imageEl = new Image();
+      imageEl.onload = () => resolve(imageEl);
+      imageEl.onerror = () => reject(new Error('Could not read the selected image file.'));
+      imageEl.src = objectUrl;
+    });
+
+    onProgress?.(55);
+
+    let width = img.naturalWidth || img.width;
+    let height = img.naturalHeight || img.height;
+
+    const scaleDown = (targetMax: number) => {
+      if (width > targetMax || height > targetMax) {
+        if (width >= height) {
+          height = Math.max(1, Math.round((height * targetMax) / width));
+          width = targetMax;
+        } else {
+          width = Math.max(1, Math.round((width * targetMax) / height));
+          height = targetMax;
         }
-      },
-      (error) => reject(error),
-      async () => {
-        try {
-          const url = await getDownloadURL(uploadTask.snapshot.ref);
-          resolve(url);
-        } catch (err) {
-          reject(err);
+      }
+    };
+
+    scaleDown(maxDimension);
+
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Image processing is not supported in this browser.');
+    }
+
+    let dataUrl = '';
+    const qualities = [0.82, 0.72, 0.62, 0.5, 0.4];
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      canvas.width = width;
+      canvas.height = height;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+
+      for (const quality of qualities) {
+        dataUrl = canvas.toDataURL('image/jpeg', quality);
+        if (dataUrl.length <= maxChars) {
+          onProgress?.(100);
+          return dataUrl;
         }
-      },
-    );
-  });
+      }
+      // Shrink dimensions slightly on second pass if still large
+      width = Math.max(240, Math.round(width * 0.72));
+      height = Math.max(240, Math.round(height * 0.72));
+    }
+
+    if (dataUrl.length > maxChars) {
+      throw new Error('Image is still too large after compression. Please use a smaller photo or image URL.');
+    }
+
+    onProgress?.(100);
+    return dataUrl;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+export async function uploadProductImage(
+  file: File,
+  _productId: string,
+  _variantId: string,
+  onProgress?: (pct: number) => void,
+): Promise<string> {
+  return compressImageToDataUrl(file, 760, 140_000, onProgress);
 }
 
 export interface SaveProductInput {
@@ -588,6 +637,13 @@ export async function saveProductAdmin(input: SaveProductInput, isNew: boolean):
 
   if (!cleanedVariations.length) {
     throw new Error('At least one color variation is required.');
+  }
+
+  const approxPayloadBytes = new Blob([JSON.stringify(cleanedVariations)]).size;
+  if (approxPayloadBytes > 850_000) {
+    throw new Error(
+      'Too many large uploaded photos on a single product. Please keep uploaded photos under 6 total per product or use image URLs.',
+    );
   }
 
   const price = Math.max(0, Number(input.price) || 0);
@@ -655,41 +711,10 @@ export async function deleteProductAdmin(productId: string): Promise<void> {
 
 export async function uploadCategoryImage(
   file: File,
-  categoryId: string,
+  _categoryId: string,
   onProgress?: (pct: number) => void,
 ): Promise<string> {
-  if (!file.type.startsWith('image/')) {
-    throw new Error('Only image files (JPG, PNG, WebP) are supported.');
-  }
-  if (file.size > 5 * 1024 * 1024) {
-    throw new Error('Image size must be 5 MB or smaller.');
-  }
-  const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-  const storageRef = ref(
-    storage,
-    `categories/${sanitizeId(categoryId)}/${Date.now()}_${cleanName}`,
-  );
-
-  return new Promise((resolve, reject) => {
-    const uploadTask = uploadBytesResumable(storageRef, file);
-    uploadTask.on(
-      'state_changed',
-      (snapshot) => {
-        if (onProgress && snapshot.totalBytes > 0) {
-          onProgress(Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100));
-        }
-      },
-      (error) => reject(error),
-      async () => {
-        try {
-          const url = await getDownloadURL(uploadTask.snapshot.ref);
-          resolve(url);
-        } catch (err) {
-          reject(err);
-        }
-      },
-    );
-  });
+  return compressImageToDataUrl(file, 480, 95_000, onProgress);
 }
 
 export interface SaveCategoryInput {
@@ -718,7 +743,7 @@ export async function saveCategoryAdmin(
     name: cleanName,
     slug,
     description: input.description.trim().slice(0, 500),
-    image: input.image.trim().slice(0, 1000),
+    image: input.image.trim().slice(0, 250000),
     displayOrder,
     isActive: Boolean(input.isActive),
   };

@@ -58,7 +58,7 @@
         "name": { "type": "string", "minLength": 2, "maxLength": 80 },
         "slug": { "type": "string", "minLength": 2, "maxLength": 100, "pattern": "^[a-z0-9\\-]+$" },
         "description": { "type": "string", "maxLength": 500 },
-        "image": { "type": "string", "maxLength": 1000 },
+        "image": { "type": "string", "maxLength": 250000 },
         "displayOrder": { "type": "integer" },
         "isActive": { "type": "boolean" }
       },

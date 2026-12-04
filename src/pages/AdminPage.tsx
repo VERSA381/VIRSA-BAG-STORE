@@ -263,7 +263,7 @@ export function AdminPage() {
         editingCategory?.id || `draft-${Date.now()}`,
       );
       setCImage(url);
-      notify('Category image uploaded to Firebase Storage.', 'success');
+      notify('Category image added & optimized. Save category to publish.', 'success');
     } catch (error) {
       notify(
         error instanceof Error
@@ -363,11 +363,11 @@ export function AdminPage() {
           i === varIdx ? { ...v, images: [...v.images, ...uploadedUrls] } : v,
         ),
       );
-      notify(`Uploaded ${uploadedUrls.length} image(s) to Firebase Storage.`, 'success');
+      notify(`Added & optimized ${uploadedUrls.length} image(s). Save product to publish.`, 'success');
     } catch (error) {
       notify(
         error instanceof Error
-          ? `Storage upload notice: ${error.message}. You can also paste an image URL or pick a studio photo.`
+          ? `Image upload notice: ${error.message}. You can also paste an image URL or pick a studio photo.`
           : 'Image upload failed.',
         'error',
       );
