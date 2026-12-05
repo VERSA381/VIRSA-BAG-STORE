@@ -3,7 +3,7 @@ import type { Category, Product, Review, StoreSettings } from '../types';
 export const HERO_CAMPAIGN_IMAGE = '/assets/aistudio/Gemini_Generated_Image_chgfutchgfutchgf_b219ac13.jfif';
 
 export const STUDIO_GALLERY_IMAGES = {
-  daisyIvory: '/src/assets/images/daisy_crochet_ivory_1796377898273.jpg',
+  daisyIvory: '/assets/aistudio/bag2_c52186bc.jpg',
   daisyBlack: '/src/assets/images/daisy_crochet_black_1796377898160.jpg',
   quiltedBlack: '/src/assets/images/quilted_bag_black_1796377897955.jpg',
   classicCaramel: '/src/assets/images/classic_tote_caramel_1796377898143.jpg',
