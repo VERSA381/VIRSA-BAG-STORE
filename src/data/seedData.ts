@@ -1,6 +1,6 @@
 import type { Category, Product, Review, StoreSettings } from '../types';
 
-export const HERO_CAMPAIGN_IMAGE = '/src/assets/images/hero_ivory_handbag_1796377897132.jpg';
+export const HERO_CAMPAIGN_IMAGE = '/assets/aistudio/Gemini_Generated_Image_chgfutchgfutchgf_b219ac13.jfif';
 
 export const STUDIO_GALLERY_IMAGES = {
   daisyIvory: '/src/assets/images/daisy_crochet_ivory_1796377898273.jpg',
@@ -8,7 +8,7 @@ export const STUDIO_GALLERY_IMAGES = {
   quiltedBlack: '/src/assets/images/quilted_bag_black_1796377897955.jpg',
   classicCaramel: '/src/assets/images/classic_tote_caramel_1796377898143.jpg',
   miniBowChampagne: '/src/assets/images/mini_bow_champagne_1796377899600.jpg',
-  heroIvory: '/src/assets/images/hero_ivory_handbag_1796377897132.jpg',
+  heroIvory: '/assets/aistudio/Gemini_Generated_Image_chgfutchgfutchgf_b219ac13.jfif',
 };
 
 export const SEED_CATEGORIES: Category[] = [
