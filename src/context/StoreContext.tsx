@@ -110,7 +110,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [liveCategories, setLiveCategories] = useState<Category[] | null>(null);
   const [liveSettings, setLiveSettings] = useState<StoreSettings | null>(null);
   const [liveReviews, setLiveReviews] = useState<Review[] | null>(null);
-  const [loadingCatalog, setLoadingCatalog] = useState<boolean>(true);
+  const [productsLoaded, setProductsLoaded] = useState<boolean>(false);
+  const [categoriesLoaded, setCategoriesLoaded] = useState<boolean>(false);
+  const [reviewsLoaded, setReviewsLoaded] = useState<boolean>(false);
+
+  const loadingCatalog = !productsLoaded || !categoriesLoaded;
 
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState<boolean>(false);
@@ -179,19 +183,36 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   // Firestore real-time catalog listeners
   useEffect(() => {
-    const unsubProducts = subscribeProducts((items) => {
-      setLiveProducts(items);
-      setLoadingCatalog(false);
-    });
-    const unsubCategories = subscribeCategories((items) => {
-      setLiveCategories(items);
-    });
+    const unsubProducts = subscribeProducts(
+      (items) => {
+        setLiveProducts(items);
+        setProductsLoaded(true);
+      },
+      () => {
+        setProductsLoaded(true);
+      },
+    );
+    const unsubCategories = subscribeCategories(
+      (items) => {
+        setLiveCategories(items);
+        setCategoriesLoaded(true);
+      },
+      () => {
+        setCategoriesLoaded(true);
+      },
+    );
     const unsubSettings = subscribeStoreSettings((settings) => {
       setLiveSettings(settings);
     });
-    const unsubReviews = subscribeReviews((items) => {
-      setLiveReviews(items);
-    });
+    const unsubReviews = subscribeReviews(
+      (items) => {
+        setLiveReviews(items);
+        setReviewsLoaded(true);
+      },
+      () => {
+        setReviewsLoaded(true);
+      },
+    );
 
     return () => {
       unsubProducts();
@@ -223,23 +244,41 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const hasInitializedDatabase = Boolean(
+    liveSettings ||
+      (liveProducts && liveProducts.length > 0) ||
+      (liveCategories && liveCategories.length > 0),
+  );
   const isCatalogSeeded = Boolean(liveProducts && liveProducts.length > 0);
-  const products = useMemo(
-    () => (liveProducts && liveProducts.length > 0 ? liveProducts : SEED_PRODUCTS),
-    [liveProducts],
-  );
-  const categories = useMemo(
-    () => (liveCategories && liveCategories.length > 0 ? liveCategories : SEED_CATEGORIES),
-    [liveCategories],
-  );
+
+  const products = useMemo(() => {
+    if (!productsLoaded) return [];
+    if (liveProducts && (liveProducts.length > 0 || hasInitializedDatabase)) {
+      return liveProducts;
+    }
+    return SEED_PRODUCTS;
+  }, [productsLoaded, liveProducts, hasInitializedDatabase]);
+
+  const categories = useMemo(() => {
+    if (!categoriesLoaded) return [];
+    if (liveCategories && (liveCategories.length > 0 || hasInitializedDatabase)) {
+      return liveCategories;
+    }
+    return SEED_CATEGORIES;
+  }, [categoriesLoaded, liveCategories, hasInitializedDatabase]);
+
   const storeSettings = useMemo(
     () => liveSettings ?? SEED_STORE_SETTINGS,
     [liveSettings],
   );
-  const reviews = useMemo(
-    () => (liveReviews && liveReviews.length > 0 ? liveReviews : SEED_REVIEWS),
-    [liveReviews],
-  );
+
+  const reviews = useMemo(() => {
+    if (!reviewsLoaded) return [];
+    if (liveReviews && (liveReviews.length > 0 || hasInitializedDatabase)) {
+      return liveReviews;
+    }
+    return SEED_REVIEWS;
+  }, [reviewsLoaded, liveReviews, hasInitializedDatabase]);
 
   // Sync document title cleanly
   useEffect(() => {

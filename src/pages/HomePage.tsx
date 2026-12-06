@@ -20,7 +20,8 @@ import { subscribeNewsletter } from '../services/firestoreService';
 type CollectionTab = 'featured' | 'bestsellers' | 'newarrivals';
 
 export function HomePage() {
-  const { products, categories, reviews, navigate, storeSettings, notify } = useStore();
+  const { products, categories, reviews, navigate, storeSettings, notify, loadingCatalog } =
+    useStore();
   const [activeTab, setActiveTab] = useState<CollectionTab>('featured');
   const [testimonialIdx, setTestimonialIdx] = useState(0);
   const [newsletterEmail, setNewsletterEmail] = useState('');
@@ -134,30 +135,40 @@ export function HomePage() {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 sm:gap-5">
-          {categories
-            .filter((c) => c.isActive)
-            .map((category) => (
-              <button
-                key={category.id}
-                type="button"
-                onClick={() =>
-                  navigate(`#/shop?category=${encodeURIComponent(category.name)}`)
-                }
-                className="group bg-white rounded-2xl border border-[#E8DDD0] p-4 flex flex-col items-center text-center hover:border-[#C89B54] hover:-translate-y-0.5 transition-all cursor-pointer"
-              >
-                <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden bg-[#F5EFE6] border border-[#E6DAC8] mb-3.5">
-                  <img
-                    src={category.image}
-                    alt={category.name}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
+          {loadingCatalog
+            ? Array.from({ length: 6 }).map((_, idx) => (
+                <div
+                  key={`cat-skel-${idx}`}
+                  className="bg-white rounded-2xl border border-[#E8DDD0] p-4 flex flex-col items-center animate-pulse"
+                >
+                  <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-[#EFE6D8] mb-3.5" />
+                  <div className="h-4 w-24 rounded bg-[#EFE6D8]" />
                 </div>
-                <span className="font-display text-sm font-semibold text-[#14110F] group-hover:text-[#9C6B29] transition-colors">
-                  {category.name}
-                </span>
-              </button>
-            ))}
+              ))
+            : categories
+                .filter((c) => c.isActive)
+                .map((category) => (
+                  <button
+                    key={category.id}
+                    type="button"
+                    onClick={() =>
+                      navigate(`#/shop?category=${encodeURIComponent(category.name)}`)
+                    }
+                    className="group bg-white rounded-2xl border border-[#E8DDD0] p-4 flex flex-col items-center text-center hover:border-[#C89B54] hover:-translate-y-0.5 transition-all cursor-pointer"
+                  >
+                    <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden bg-[#F5EFE6] border border-[#E6DAC8] mb-3.5">
+                      <img
+                        src={category.image}
+                        alt={category.name}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    </div>
+                    <span className="font-display text-sm font-semibold text-[#14110F] group-hover:text-[#9C6B29] transition-colors">
+                      {category.name}
+                    </span>
+                  </button>
+                ))}
         </div>
       </section>
 
@@ -209,9 +220,23 @@ export function HomePage() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {displayedProducts.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
+          {loadingCatalog
+            ? Array.from({ length: 4 }).map((_, idx) => (
+                <div
+                  key={`prod-skel-${idx}`}
+                  className="bg-white rounded-2xl border border-[#E8DDD0] overflow-hidden animate-pulse"
+                >
+                  <div className="aspect-square w-full bg-[#EFE6D8]" />
+                  <div className="p-5 space-y-3">
+                    <div className="h-3 w-20 rounded bg-[#EFE6D8]" />
+                    <div className="h-5 w-3/4 rounded bg-[#EFE6D8]" />
+                    <div className="h-9 w-full rounded-lg bg-[#EFE6D8]" />
+                  </div>
+                </div>
+              ))
+            : displayedProducts.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
         </div>
 
         {/* Service Guarantees Bar */}

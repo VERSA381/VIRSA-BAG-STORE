@@ -278,9 +278,14 @@ export function subscribeUserOrders(
 
 export async function seedInitialCatalogIfEmpty(force = false): Promise<boolean> {
   try {
-    const existingProducts = await getDocs(collection(db, 'products'));
-    if (!force && !existingProducts.empty) {
-      return false;
+    if (!force) {
+      const [existingProducts, existingSettings] = await Promise.all([
+        getDocs(collection(db, 'products')),
+        getDoc(doc(db, 'store_settings', 'general')),
+      ]);
+      if (!existingProducts.empty || existingSettings.exists()) {
+        return false;
+      }
     }
 
     // Batch 1: Categories, Products, and Store Settings

@@ -7,7 +7,7 @@ type SortOption = 'featured' | 'newest' | 'popular' | 'price-asc' | 'price-desc'
 type PriceBucket = 'all' | 'under-3000' | '3000-4500' | 'over-4500';
 
 export function ShopPage() {
-  const { products, categories, route, navigate } = useStore();
+  const { products, categories, route, navigate, loadingCatalog } = useStore();
   const categoryNames = useMemo(
     () => categories.filter((c) => c.isActive).map((c) => c.name),
     [categories],
@@ -218,7 +218,23 @@ export function ShopPage() {
       </div>
 
       {/* Product Grid */}
-      {filteredProducts.length === 0 ? (
+      {loadingCatalog ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          {Array.from({ length: 8 }).map((_, idx) => (
+            <div
+              key={`shop-skel-${idx}`}
+              className="bg-white rounded-2xl border border-[#E8DDD0] overflow-hidden animate-pulse"
+            >
+              <div className="aspect-square w-full bg-[#EFE6D8]" />
+              <div className="p-5 space-y-3">
+                <div className="h-3 w-20 rounded bg-[#EFE6D8]" />
+                <div className="h-5 w-3/4 rounded bg-[#EFE6D8]" />
+                <div className="h-9 w-full rounded-lg bg-[#EFE6D8]" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : filteredProducts.length === 0 ? (
         <div className="bg-white rounded-2xl border border-[#E6DAC8] p-12 text-center">
           <h2 className="font-display text-2xl font-semibold text-[#14110F] mb-2">
             No bags match your selection

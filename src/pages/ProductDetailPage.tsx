@@ -25,6 +25,7 @@ export function ProductDetailPage({ slug }: { slug: string }) {
     storeSettings,
     user,
     notify,
+    loadingCatalog,
   } = useStore();
 
   const product = useMemo(
@@ -48,6 +49,21 @@ export function ProductDetailPage({ slug }: { slug: string }) {
     setSelectedImageIdx(0);
     setQuantity(1);
   }, [product?.id]);
+
+  if (loadingCatalog && !product) {
+    return (
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-1 lg:grid-cols-12 gap-10 animate-pulse">
+        <div className="lg:col-span-6 aspect-square rounded-2xl bg-[#EFE6D8]" />
+        <div className="lg:col-span-6 bg-white rounded-2xl border border-[#E6DAC8] p-8 space-y-5">
+          <div className="h-4 w-28 rounded bg-[#EFE6D8]" />
+          <div className="h-9 w-3/4 rounded bg-[#EFE6D8]" />
+          <div className="h-7 w-40 rounded bg-[#EFE6D8]" />
+          <div className="h-24 w-full rounded bg-[#EFE6D8]" />
+          <div className="h-12 w-full rounded-xl bg-[#EFE6D8]" />
+        </div>
+      </div>
+    );
+  }
 
   if (!product) {
     return (
