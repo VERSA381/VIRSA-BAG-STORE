@@ -114,7 +114,7 @@ service cloud.firestore {
       data.keys().hasOnly([
         'id', 'orderNumber', 'userId', 'customerName', 'phone', 'email',
         'address', 'city', 'notes', 'items', 'subtotal', 'shippingFee', 'totalAmount',
-        'paymentMethod', 'status', 'createdAt', 'updatedAt'
+        'paymentMethod', 'status', 'cancellationReason', 'hiddenFromAdmin', 'createdAt', 'updatedAt'
       ]) &&
       isValidId(data.id) &&
       data.orderNumber is string && data.orderNumber.size() >= 4 && data.orderNumber.size() <= 40 && data.orderNumber.matches('^VRS-[A-Z0-9\\-]+$') &&
@@ -132,6 +132,8 @@ service cloud.firestore {
       (data.totalAmount is int || data.totalAmount is float) && data.totalAmount > 0 &&
       data.paymentMethod is string && isValidPaymentMethod(data.paymentMethod) &&
       data.status is string && isValidOrderStatus(data.status) &&
+      (!('cancellationReason' in data) || (data.cancellationReason is string && data.cancellationReason.size() <= 500)) &&
+      (!('hiddenFromAdmin' in data) || data.hiddenFromAdmin is bool) &&
       data.createdAt is timestamp &&
       data.updatedAt is timestamp;
     }
@@ -142,12 +144,13 @@ service cloud.firestore {
         'totalAmount', 'paymentMethod', 'createdAt', 'updatedAt'
       ]) &&
       data.keys().hasOnly([
-        'orderNumber', 'orderId', 'status', 'city', 'itemCount',
+        'orderNumber', 'orderId', 'status', 'cancellationReason', 'city', 'itemCount',
         'totalAmount', 'paymentMethod', 'createdAt', 'updatedAt'
       ]) &&
       data.orderNumber is string && data.orderNumber.size() >= 4 && data.orderNumber.size() <= 40 && data.orderNumber.matches('^VRS-[A-Z0-9\\-]+$') &&
       isValidId(data.orderId) &&
       data.status is string && isValidOrderStatus(data.status) &&
+      (!('cancellationReason' in data) || (data.cancellationReason is string && data.cancellationReason.size() <= 500)) &&
       data.city is string && data.city.size() >= 2 && data.city.size() <= 80 &&
       data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 100 &&
       (data.totalAmount is int || data.totalAmount is float) && data.totalAmount > 0 &&
@@ -269,6 +272,8 @@ service cloud.firestore {
       allow create: if isValidId(orderId) && isValidOrder(incoming()) &&
         incoming().id == orderId &&
         incoming().status == 'Pending' &&
+        !('cancellationReason' in incoming()) &&
+        !('hiddenFromAdmin' in incoming()) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
         (
@@ -282,7 +287,7 @@ service cloud.firestore {
         incoming().userId == existing().userId &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'cancellationReason', 'hiddenFromAdmin', 'updatedAt']);
       allow delete: if isAdmin() && isValidId(orderId);
     }
 
@@ -292,6 +297,7 @@ service cloud.firestore {
       allow create: if isValidId(orderNumber) && isValidOrderTracking(incoming()) &&
         incoming().orderNumber == orderNumber &&
         incoming().status == 'Pending' &&
+        !('cancellationReason' in incoming()) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
         existsAfter(/databases/$(database)/documents/orders/$(incoming().orderId));
@@ -300,7 +306,7 @@ service cloud.firestore {
         incoming().orderId == existing().orderId &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'cancellationReason', 'updatedAt']);
       allow delete: if isAdmin() && isValidId(orderNumber);
     }
 

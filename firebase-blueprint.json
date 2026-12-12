@@ -90,6 +90,8 @@
           "type": "string",
           "enum": ["Pending", "Confirmed", "Processing", "Shipped", "Delivered", "Cancelled"]
         },
+        "cancellationReason": { "type": "string", "maxLength": 500 },
+        "hiddenFromAdmin": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -123,6 +125,7 @@
           "type": "string",
           "enum": ["Pending", "Confirmed", "Processing", "Shipped", "Delivered", "Cancelled"]
         },
+        "cancellationReason": { "type": "string", "maxLength": 500 },
         "city": { "type": "string", "minLength": 2, "maxLength": 80 },
         "itemCount": { "type": "integer" },
         "totalAmount": { "type": "number" },

@@ -97,6 +97,8 @@ export interface Order {
   totalAmount: number;
   paymentMethod: PaymentMethod;
   status: OrderStatus;
+  cancellationReason?: string;
+  hiddenFromAdmin?: boolean;
   createdAt: unknown;
   updatedAt: unknown;
 }
@@ -105,6 +107,7 @@ export interface OrderTracking {
   orderNumber: string;
   orderId: string;
   status: OrderStatus;
+  cancellationReason?: string;
   city: string;
   itemCount: number;
   totalAmount: number;

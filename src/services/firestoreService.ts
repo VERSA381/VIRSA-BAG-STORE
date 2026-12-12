@@ -237,7 +237,9 @@ export function subscribeAllOrdersAdmin(
   return onSnapshot(
     q,
     (snap) => {
-      const items = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Order, 'id'>) }));
+      const items = snap.docs
+        .map((d) => ({ id: d.id, ...(d.data() as Omit<Order, 'id'>) }))
+        .filter((ord) => !ord.hiddenFromAdmin);
       onData(items);
     },
     (error) => {
@@ -799,7 +801,11 @@ export async function updateOrderStatusAdmin(
   orderId: string,
   orderNumber: string,
   status: OrderStatus,
-  notes?: string,
+  options?: {
+    notes?: string;
+    cancellationReason?: string;
+    hiddenFromAdmin?: boolean;
+  },
 ): Promise<void> {
   try {
     const batch = writeBatch(db);
@@ -807,17 +813,42 @@ export async function updateOrderStatusAdmin(
       status,
       updatedAt: serverTimestamp(),
     };
-    if (typeof notes === 'string') {
-      updatePayload.notes = notes.trim().slice(0, 500);
+    const trackingPayload: Record<string, unknown> = {
+      status,
+      updatedAt: serverTimestamp(),
+    };
+
+    if (typeof options?.notes === 'string') {
+      updatePayload.notes = options.notes.trim().slice(0, 500);
+    }
+
+    if (status === 'Cancelled') {
+      const cleanReason = (options?.cancellationReason || '').trim().slice(0, 500);
+      updatePayload.cancellationReason = cleanReason;
+      trackingPayload.cancellationReason = cleanReason;
+      if (options?.hiddenFromAdmin) {
+        updatePayload.hiddenFromAdmin = true;
+      }
+    } else {
+      updatePayload.cancellationReason = '';
+      trackingPayload.cancellationReason = '';
     }
 
     batch.update(doc(db, 'orders', orderId), updatePayload);
-    batch.update(doc(db, 'order_tracking', orderNumber), {
-      status,
-      updatedAt: serverTimestamp(),
-    });
+    batch.update(doc(db, 'order_tracking', orderNumber), trackingPayload);
 
     await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `orders/${orderId}`);
+  }
+}
+
+export async function hideOrderFromAdmin(orderId: string): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'orders', orderId), {
+      hiddenFromAdmin: true,
+      updatedAt: serverTimestamp(),
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `orders/${orderId}`);
   }

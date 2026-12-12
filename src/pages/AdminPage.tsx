@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   Database,
   DollarSign,
   Edit3,
   Eye,
+  EyeOff,
   Lock,
   LogOut,
   Package,
@@ -23,6 +25,7 @@ import {
   deleteCategoryAdmin,
   deleteProductAdmin,
   getVariationLiveStock,
+  hideOrderFromAdmin,
   saveCategoryAdmin,
   saveProductAdmin,
   saveStoreSettingsAdmin,
@@ -70,13 +73,10 @@ export function AdminPage() {
     notify,
   } = useStore();
 
-  const availableCategoryNames = useMemo(() => {
-    const names = new Set<string>(categories.map((c) => c.name));
-    for (const p of products) {
-      if (p.category) names.add(p.category);
-    }
-    return Array.from(names);
-  }, [categories, products]);
+  const availableCategoryNames = useMemo(
+    () => categories.map((c) => c.name),
+    [categories],
+  );
 
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [orders, setOrders] = useState<Order[]>([]);
@@ -96,6 +96,19 @@ export function AdminPage() {
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [seeding, setSeeding] = useState(false);
 
+  // Confirmation & Cancel Reason Modals
+  const [deleteConfirm, setDeleteConfirm] = useState<{
+    type: 'product' | 'category';
+    item: Product | Category;
+  } | null>(null);
+  const [deletingItem, setDeletingItem] = useState(false);
+  const [cancellingOrder, setCancellingOrder] = useState<Order | null>(null);
+  const [cancelReasonText, setCancelReasonText] = useState('');
+  const [hideAfterCancel, setHideAfterCancel] = useState(false);
+  const [submittingCancel, setSubmittingCancel] = useState(false);
+  const [hideOrderConfirm, setHideOrderConfirm] = useState<Order | null>(null);
+  const [hidingOrder, setHidingOrder] = useState(false);
+
   // Category Form State
   const [cName, setCName] = useState('');
   const [cDesc, setCDesc] = useState('');
@@ -108,7 +121,7 @@ export function AdminPage() {
   // Product Form State
   const [pName, setPName] = useState('');
   const [pDesc, setPDesc] = useState('');
-  const [pCategory, setPCategory] = useState<CategoryName>(categories[0]?.name || 'Crochet Bags');
+  const [pCategory, setPCategory] = useState<CategoryName>(categories[0]?.name || '');
   const [pPrice, setPPrice] = useState('2990');
   const [pOrigPrice, setPOrigPrice] = useState('3790');
   const [pFeatured, setPFeatured] = useState(true);
@@ -218,7 +231,7 @@ export function AdminPage() {
     setEditingProduct(null);
     setPName('');
     setPDesc('');
-    setPCategory(categories[0]?.name || 'Crochet Bags');
+    setPCategory(categories[0]?.name || '');
     setPPrice('2990');
     setPOrigPrice('3790');
     setPFeatured(true);
@@ -308,12 +321,34 @@ export function AdminPage() {
     }
   };
 
-  const handleDeleteCategory = async (cat: Category) => {
+  const handleDeleteCategory = (cat: Category) => {
+    setDeleteConfirm({ type: 'category', item: cat });
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteConfirm) return;
+    setDeletingItem(true);
     try {
-      await deleteCategoryAdmin(cat.id);
-      notify(`Deleted category "${cat.name}".`, 'info');
+      if (deleteConfirm.type === 'category') {
+        const cat = deleteConfirm.item as Category;
+        await deleteCategoryAdmin(cat.id);
+        if (productCategoryFilter === cat.name) {
+          setProductCategoryFilter('All');
+        }
+        if (pCategory === cat.name) {
+          setPCategory('');
+        }
+        notify(`Deleted category "${cat.name}".`, 'info');
+      } else {
+        const prod = deleteConfirm.item as Product;
+        await deleteProductAdmin(prod.id);
+        notify(`Deleted "${prod.name}".`, 'info');
+      }
+      setDeleteConfirm(null);
     } catch (error) {
       notify(error instanceof Error ? error.message : 'Delete failed.', 'error');
+    } finally {
+      setDeletingItem(false);
     }
   };
 
@@ -322,7 +357,8 @@ export function AdminPage() {
     setEditingProduct(prod);
     setPName(prod.name);
     setPDesc(prod.description);
-    setPCategory(prod.category);
+    const categoryExists = categories.some((c) => c.name === prod.category);
+    setPCategory(categoryExists ? prod.category : '');
     setPPrice(String(prod.price));
     setPOrigPrice(String(prod.originalPrice));
     setPFeatured(prod.isFeatured);
@@ -383,6 +419,10 @@ export function AdminPage() {
       notify('Product name must be at least 2 characters.', 'error');
       return;
     }
+    if (!pCategory || !availableCategoryNames.includes(pCategory)) {
+      notify('Please select an existing category (or create one in the Categories tab).', 'error');
+      return;
+    }
     if (pDesc.trim().length < 10) {
       notify('Description must be at least 10 characters.', 'error');
       return;
@@ -430,24 +470,83 @@ export function AdminPage() {
     }
   };
 
-  const handleDeleteProduct = async (prod: Product) => {
-    try {
-      await deleteProductAdmin(prod.id);
-      notify(`Deleted "${prod.name}".`, 'info');
-    } catch (error) {
-      notify(error instanceof Error ? error.message : 'Delete failed.', 'error');
-    }
+  const handleDeleteProduct = (prod: Product) => {
+    setDeleteConfirm({ type: 'product', item: prod });
   };
 
   const handleOrderStatusChange = async (order: Order, nextStatus: OrderStatus) => {
+    if (nextStatus === 'Cancelled') {
+      setCancellingOrder(order);
+      setCancelReasonText(order.cancellationReason || '');
+      setHideAfterCancel(false);
+      return;
+    }
+
     try {
       await updateOrderStatusAdmin(order.id, order.orderNumber, nextStatus);
       if (selectedOrder?.id === order.id) {
-        setSelectedOrder({ ...selectedOrder, status: nextStatus });
+        setSelectedOrder({ ...selectedOrder, status: nextStatus, cancellationReason: '' });
       }
       notify(`Order ${order.orderNumber} updated to ${nextStatus}.`, 'success');
     } catch (error) {
       notify(error instanceof Error ? error.message : 'Status update failed.', 'error');
+    }
+  };
+
+  const handleConfirmCancelOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cancellingOrder) return;
+    setSubmittingCancel(true);
+    const trimmedReason = cancelReasonText.trim();
+    try {
+      await updateOrderStatusAdmin(cancellingOrder.id, cancellingOrder.orderNumber, 'Cancelled', {
+        cancellationReason: trimmedReason,
+        hiddenFromAdmin: hideAfterCancel,
+      });
+      if (selectedOrder?.id === cancellingOrder.id) {
+        if (hideAfterCancel) {
+          setSelectedOrder(null);
+        } else {
+          setSelectedOrder({
+            ...selectedOrder,
+            status: 'Cancelled',
+            cancellationReason: trimmedReason,
+          });
+        }
+      }
+      notify(
+        hideAfterCancel
+          ? `Order ${cancellingOrder.orderNumber} cancelled and hidden from Admin.`
+          : `Order ${cancellingOrder.orderNumber} marked as Cancelled.`,
+        'info',
+      );
+      setCancellingOrder(null);
+      setCancelReasonText('');
+      setHideAfterCancel(false);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Unable to cancel order.', 'error');
+    } finally {
+      setSubmittingCancel(false);
+    }
+  };
+
+  const handleConfirmHideOrder = async () => {
+    if (!hideOrderConfirm) return;
+    setHidingOrder(true);
+    try {
+      await hideOrderFromAdmin(hideOrderConfirm.id);
+      if (selectedOrder?.id === hideOrderConfirm.id) {
+        setSelectedOrder(null);
+      }
+      notify(
+        `Order ${hideOrderConfirm.orderNumber} removed from Admin view.`,
+        'info',
+      );
+      setHideOrderConfirm(null);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Unable to hide order.', 'error');
+    } finally {
+      setHidingOrder(false);
     }
   };
 
@@ -740,14 +839,27 @@ export function AdminPage() {
                           </select>
                         </td>
                         <td className="px-5 py-3.5 text-right">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedOrder(ord)}
-                            className="text-xs font-medium text-[#9C6B29] hover:text-[#14110F] inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                            View
-                          </button>
+                          <div className="inline-flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedOrder(ord)}
+                              className="text-xs font-medium text-[#9C6B29] hover:text-[#14110F] inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              View
+                            </button>
+                            {ord.status === 'Cancelled' && (
+                              <button
+                                type="button"
+                                onClick={() => setHideOrderConfirm(ord)}
+                                className="text-xs font-medium text-[#991B1B] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                                title="Hide cancelled order from Admin"
+                              >
+                                <EyeOff className="w-3.5 h-3.5" />
+                                Hide
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -1072,15 +1184,33 @@ export function AdminPage() {
                               </option>
                             ))}
                           </select>
+                          {ord.status === 'Cancelled' && ord.cancellationReason && (
+                            <p className="mt-1 text-[11px] text-[#991B1B] max-w-[200px] truncate" title={ord.cancellationReason}>
+                              Reason: {ord.cancellationReason}
+                            </p>
+                          )}
                         </td>
                         <td className="px-5 py-3.5 text-right">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedOrder(ord)}
-                            className="px-3 py-1.5 rounded-lg border border-[#E6DAC8] text-xs font-medium hover:bg-[#F3ECE1] cursor-pointer"
-                          >
-                            View Order
-                          </button>
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedOrder(ord)}
+                              className="px-3 py-1.5 rounded-lg border border-[#E6DAC8] text-xs font-medium hover:bg-[#F3ECE1] cursor-pointer"
+                            >
+                              View Order
+                            </button>
+                            {ord.status === 'Cancelled' && (
+                              <button
+                                type="button"
+                                onClick={() => setHideOrderConfirm(ord)}
+                                className="px-2.5 py-1.5 rounded-lg border border-[#F5C2C2] text-xs font-medium text-[#991B1B] hover:bg-[#FDF2F2] inline-flex items-center gap-1 cursor-pointer"
+                                title="Hide cancelled order from Admin page"
+                              >
+                                <EyeOff className="w-3.5 h-3.5" />
+                                Hide
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -1333,16 +1463,27 @@ export function AdminPage() {
                     Category *
                   </label>
                   <select
+                    required
                     value={pCategory}
                     onChange={(e) => setPCategory(e.target.value as CategoryName)}
                     className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#DFD2C0] rounded-lg"
                   >
+                    <option value="" disabled>
+                      {availableCategoryNames.length === 0
+                        ? 'No categories found — create one first'
+                        : 'Select a category...'}
+                    </option>
                     {availableCategoryNames.map((c) => (
                       <option key={c} value={c}>
                         {c}
                       </option>
                     ))}
                   </select>
+                  {editingProduct && !availableCategoryNames.includes(editingProduct.category) && (
+                    <p className="mt-1 text-[11px] text-[#9C6B29]">
+                      Previous category was deleted. Please choose an active category.
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -1940,6 +2081,16 @@ export function AdminPage() {
               ))}
             </div>
 
+            {selectedOrder.status === 'Cancelled' && (
+              <div className="p-4 rounded-xl bg-[#FDF2F2] border border-[#F5C2C2] text-sm text-[#842029] space-y-1">
+                <p className="font-semibold">Order Cancelled</p>
+                <p className="text-xs">
+                  <strong>Reason:</strong>{' '}
+                  {selectedOrder.cancellationReason || 'No reason provided.'}
+                </p>
+              </div>
+            )}
+
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t border-[#F1E8DC]">
               <div className="text-sm tabular-nums space-y-0.5">
                 <p className="text-[#5C4B3E]">
@@ -1951,7 +2102,17 @@ export function AdminPage() {
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {selectedOrder.status === 'Cancelled' && (
+                  <button
+                    type="button"
+                    onClick={() => setHideOrderConfirm(selectedOrder)}
+                    className="px-3 py-2 rounded-lg border border-[#F5C2C2] text-xs font-semibold text-[#991B1B] hover:bg-[#FDF2F2] inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <EyeOff className="w-3.5 h-3.5" />
+                    Hide from Admin
+                  </button>
+                )}
                 <span className="text-xs text-[#5C4B3E]">Status:</span>
                 <select
                   value={selectedOrder.status}
@@ -1967,6 +2128,174 @@ export function AdminPage() {
                   ))}
                 </select>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* DELETE PRODUCT / CATEGORY CONFIRMATION MODAL */}
+      {deleteConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            onClick={() => !deletingItem && setDeleteConfirm(null)}
+            className="fixed inset-0 bg-[#14110F]/60 backdrop-blur-xs"
+          />
+          <div className="relative z-10 w-full max-w-md bg-white rounded-2xl border border-[#E6DAC8] shadow-2xl p-6 space-y-5">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-full bg-[#FDF2F2] flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5 text-[#991B1B]" />
+              </div>
+              <div className="space-y-1">
+                <h2 className="font-display text-lg font-semibold text-[#14110F]">
+                  {deleteConfirm.type === 'product' ? 'Delete Product?' : 'Delete Category?'}
+                </h2>
+                <p className="text-sm text-[#5C4B3E]">
+                  Are you sure you want to permanently delete{' '}
+                  <strong className="text-[#14110F]">&ldquo;{deleteConfirm.item.name}&rdquo;</strong>?
+                </p>
+                <p className="text-xs text-[#7D6B5D]">
+                  {deleteConfirm.type === 'product'
+                    ? 'This will remove the product from your live store immediately and cannot be undone.'
+                    : 'This category will be removed from your storefront and product category dropdown.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                disabled={deletingItem}
+                onClick={() => setDeleteConfirm(null)}
+                className="px-4 py-2 rounded-xl border border-[#DFD2C0] text-xs font-semibold text-[#4A3B30] hover:bg-[#F3ECE1] cursor-pointer disabled:opacity-60"
+              >
+                No, Keep It
+              </button>
+              <button
+                type="button"
+                disabled={deletingItem}
+                onClick={handleConfirmDelete}
+                className="px-5 py-2 rounded-xl bg-[#991B1B] text-white text-xs font-semibold hover:bg-[#7F1D1D] cursor-pointer disabled:opacity-60"
+              >
+                {deletingItem ? 'Deleting...' : 'Yes, Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CANCEL ORDER REASON MODAL */}
+      {cancellingOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            onClick={() => !submittingCancel && setCancellingOrder(null)}
+            className="fixed inset-0 bg-[#14110F]/60 backdrop-blur-xs"
+          />
+          <div className="relative z-10 w-full max-w-md bg-white rounded-2xl border border-[#E6DAC8] shadow-2xl p-6 space-y-5">
+            <div className="flex items-center justify-between border-b border-[#F1E8DC] pb-3">
+              <div>
+                <p className="text-xs uppercase tracking-wider text-[#991B1B] font-semibold">
+                  Cancel Order
+                </p>
+                <h2 className="font-mono text-lg font-semibold text-[#14110F]">
+                  {cancellingOrder.orderNumber} · {cancellingOrder.customerName}
+                </h2>
+              </div>
+              <button
+                type="button"
+                disabled={submittingCancel}
+                onClick={() => setCancellingOrder(null)}
+                className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[#F3ECE1] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmCancelOrder} className="space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-[#5C4B3E] mb-1.5">
+                  Cancellation Reason (Type your reason)
+                </label>
+                <textarea
+                  rows={3}
+                  maxLength={500}
+                  value={cancelReasonText}
+                  onChange={(e) => setCancelReasonText(e.target.value)}
+                  placeholder="e.g., Customer requested cancellation, out of yarn stock, unreachable phone number..."
+                  className="w-full px-3.5 py-2.5 text-sm bg-[#FAF6F0] border border-[#DFD2C0] rounded-xl focus:outline-none focus:border-[#B88642]"
+                />
+              </div>
+
+              <label className="flex items-center gap-2 text-xs font-medium text-[#4A3B30] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={hideAfterCancel}
+                  onChange={(e) => setHideAfterCancel(e.target.checked)}
+                  className="accent-[#14110F]"
+                />
+                Hide this cancelled order from the Admin page immediately
+              </label>
+
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  disabled={submittingCancel}
+                  onClick={() => setCancellingOrder(null)}
+                  className="px-4 py-2 rounded-xl border border-[#DFD2C0] text-xs font-semibold text-[#4A3B30] hover:bg-[#F3ECE1] cursor-pointer disabled:opacity-60"
+                >
+                  Back
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingCancel}
+                  className="px-5 py-2 rounded-xl bg-[#991B1B] text-white text-xs font-semibold hover:bg-[#7F1D1D] cursor-pointer disabled:opacity-60"
+                >
+                  {submittingCancel ? 'Cancelling...' : 'Confirm Cancellation'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* HIDE CANCELLED ORDER CONFIRMATION MODAL */}
+      {hideOrderConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            onClick={() => !hidingOrder && setHideOrderConfirm(null)}
+            className="fixed inset-0 bg-[#14110F]/60 backdrop-blur-xs"
+          />
+          <div className="relative z-10 w-full max-w-md bg-white rounded-2xl border border-[#E6DAC8] shadow-2xl p-6 space-y-5">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-full bg-[#F3ECE1] flex items-center justify-center shrink-0">
+                <EyeOff className="w-5 h-5 text-[#9C6B29]" />
+              </div>
+              <div className="space-y-1">
+                <h2 className="font-display text-lg font-semibold text-[#14110F]">
+                  Hide Cancelled Order from Admin?
+                </h2>
+                <p className="text-sm text-[#5C4B3E]">
+                  Order <strong className="font-mono text-[#14110F]">{hideOrderConfirm.orderNumber}</strong> will be permanently hidden from the Admin dashboard and will not appear here again.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                disabled={hidingOrder}
+                onClick={() => setHideOrderConfirm(null)}
+                className="px-4 py-2 rounded-xl border border-[#DFD2C0] text-xs font-semibold text-[#4A3B30] hover:bg-[#F3ECE1] cursor-pointer disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={hidingOrder}
+                onClick={handleConfirmHideOrder}
+                className="px-5 py-2 rounded-xl bg-[#14110F] text-[#FAF6F0] text-xs font-semibold hover:bg-[#3D2B1F] cursor-pointer disabled:opacity-60"
+              >
+                {hidingOrder ? 'Hiding...' : 'Yes, Hide Order'}
+              </button>
             </div>
           </div>
         </div>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { CartDrawer } from './components/CartDrawer';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Footer } from './components/Footer';
@@ -17,6 +17,33 @@ import { TrackOrderPage } from './pages/TrackOrderPage';
 function StorefrontRouter() {
   const { route } = useStore();
   const path = route.split('?')[0] || '#/';
+
+  useEffect(() => {
+    const canonicalUrl = `${window.location.origin}${window.location.pathname}`;
+    const heroImageUrl = `${window.location.origin}/assets/aistudio/Gemini_Generated_Image_chgfutchgfutchgf_b219ac13.jfif`;
+
+    let canonical = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.rel = 'canonical';
+      document.head.appendChild(canonical);
+    }
+    canonical.href = canonicalUrl;
+
+    const setMeta = (selector: string, attr: 'property' | 'name', key: string, content: string) => {
+      let tag = document.querySelector(selector) as HTMLMetaElement | null;
+      if (!tag) {
+        tag = document.createElement('meta');
+        tag.setAttribute(attr, key);
+        document.head.appendChild(tag);
+      }
+      tag.content = content;
+    };
+
+    setMeta('meta[property="og:url"]', 'property', 'og:url', canonicalUrl);
+    setMeta('meta[property="og:image"]', 'property', 'og:image', heroImageUrl);
+    setMeta('meta[name="twitter:image"]', 'name', 'twitter:image', heroImageUrl);
+  }, []);
 
   let page: React.ReactNode = <HomePage />;
 

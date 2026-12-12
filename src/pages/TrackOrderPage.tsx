@@ -142,8 +142,15 @@ export function TrackOrderPage() {
           </div>
 
           {trackingResult.status === 'Cancelled' ? (
-            <div className="p-4 rounded-xl bg-[#FDF2F2] border border-[#F5C2C2] text-sm text-[#842029]">
-              This order has been marked as <strong>Cancelled</strong>. Contact concierge if you need assistance.
+            <div className="p-4 rounded-xl bg-[#FDF2F2] border border-[#F5C2C2] text-sm text-[#842029] space-y-1">
+              <p>
+                This order has been marked as <strong>Cancelled</strong>. Contact our studio if you need assistance.
+              </p>
+              {trackingResult.cancellationReason && (
+                <p className="text-xs">
+                  <strong>Reason:</strong> {trackingResult.cancellationReason}
+                </p>
+              )}
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
