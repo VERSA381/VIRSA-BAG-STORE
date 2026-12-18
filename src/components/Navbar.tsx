@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Menu, Search, ShoppingBag, X } from 'lucide-react';
+import { Search, ShoppingBag, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 
 export function Navbar() {
@@ -15,7 +15,6 @@ export function Navbar() {
   const [bannerVisible, setBannerVisible] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchInput, setSearchInput] = useState('');
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const currentPath = route.split('?')[0];
 
@@ -37,6 +36,11 @@ export function Navbar() {
     { label: 'Track Order', path: '#/track-order' },
     { label: isAdmin ? 'Admin Panel' : 'Admin', path: '#/admin' },
   ];
+
+  const isLinkActive = (path: string) =>
+    path === '#/'
+      ? currentPath === '#/' || currentPath === ''
+      : currentPath.startsWith(path);
 
   return (
     <div className="sticky top-0 z-40">
@@ -68,7 +72,7 @@ export function Navbar() {
       )}
 
       <header className="bg-[#FAF6F0]/95 backdrop-blur-md border-b border-[#E6DAC8]">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 h-14 md:h-16 flex items-center justify-between gap-4 md:gap-8">
           {/* Zone 1: Brand Wordmark */}
           <a
             href="#/"
@@ -81,13 +85,10 @@ export function Navbar() {
             {storeSettings.storeName}
           </a>
 
-          {/* Zone 2: Single-line Primary Navigation */}
+          {/* Zone 2: Desktop Single-line Primary Navigation */}
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#4A3B30]">
             {navLinks.map((link) => {
-              const active =
-                link.path === '#/'
-                  ? currentPath === '#/' || currentPath === ''
-                  : currentPath.startsWith(link.path);
+              const active = isLinkActive(link.path);
               return (
                 <a
                   key={link.path}
@@ -109,7 +110,7 @@ export function Navbar() {
           </nav>
 
           {/* Zone 3: Search & Bag Action */}
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <button
               type="button"
               onClick={() => setSearchOpen((prev) => !prev)}
@@ -122,24 +123,44 @@ export function Navbar() {
             <button
               type="button"
               onClick={() => setCartOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#14110F] text-[#FAF6F0] text-xs font-medium hover:bg-[#3D2B1F] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-lg bg-[#14110F] text-[#FAF6F0] text-xs font-medium hover:bg-[#3D2B1F] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               aria-label="Open shopping bag"
             >
               <ShoppingBag className="w-4 h-4 text-[#C89B54]" />
               <span>Bag</span>
               <span className="tabular-nums text-[#C89B54] font-semibold">({cartCount})</span>
             </button>
-
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
-              aria-label="Toggle navigation menu"
-              className="md:hidden w-11 h-11 rounded-lg flex items-center justify-center text-[#14110F] hover:bg-[#F3ECE1] transition-colors cursor-pointer"
-            >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
           </div>
         </div>
+
+        {/* Mobile Top Navigation Bar (Always Visible Like Desktop) */}
+        <nav
+          aria-label="Primary mobile navigation"
+          className="md:hidden border-t border-[#ECE2D3] px-4 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          <div className="flex items-center justify-between gap-4 min-w-max py-2 text-[13px] font-medium text-[#4A3B30]">
+            {navLinks.map((link) => {
+              const active = isLinkActive(link.path);
+              return (
+                <a
+                  key={link.path}
+                  href={link.path}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate(link.path);
+                  }}
+                  className={`py-1 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+                    active
+                      ? 'text-[#14110F] border-[#C89B54]'
+                      : 'border-transparent hover:text-[#14110F] hover:border-[#D6C6B2]'
+                  }`}
+                >
+                  {link.label}
+                </a>
+              );
+            })}
+          </div>
+        </nav>
 
         {/* Expandable Search Bar */}
         {searchOpen && (
@@ -166,35 +187,6 @@ export function Navbar() {
                 Search
               </button>
             </form>
-          </div>
-        )}
-
-        {/* Mobile Drawer */}
-        {mobileMenuOpen && (
-          <div className="md:hidden border-t border-[#E6DAC8] bg-[#FAF6F0] px-4 py-4 space-y-2">
-            {navLinks.map((link) => (
-              <button
-                key={link.path}
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  navigate(link.path);
-                }}
-                className="w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-[#14110F] hover:bg-[#F3ECE1] transition-colors cursor-pointer"
-              >
-                {link.label}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                navigate('#/cart');
-              }}
-              className="w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-[#14110F] hover:bg-[#F3ECE1] transition-colors cursor-pointer"
-            >
-              Shopping Bag ({cartCount})
-            </button>
           </div>
         )}
       </header>
