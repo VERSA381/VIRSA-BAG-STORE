@@ -172,13 +172,20 @@ export function ProductDetailPage({ slug }: { slug: string }) {
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
         {/* Left: Sticky Gallery */}
         <div className="lg:col-span-6 lg:sticky lg:top-28 space-y-4">
-          <div className="aspect-square rounded-2xl overflow-hidden bg-white border border-[#E6DAC8]">
+          <div className="relative aspect-square rounded-2xl overflow-hidden bg-white border border-[#E6DAC8]">
             <img
               src={mainImage}
               alt={`${product.name} in ${activeVariation?.colorName}`}
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover object-center transition-opacity duration-200"
             />
+            {isUnavailable && (
+              <div className="absolute inset-0 bg-[#14110F]/40 flex items-center justify-center pointer-events-none">
+                <span className="bg-[#351201] text-[#F3D4AF] text-sm font-semibold uppercase tracking-widest px-5 py-2 rounded shadow-sm">
+                  Coming Soon
+                </span>
+              </div>
+            )}
           </div>
 
           {galleryImages.length > 1 && (
@@ -257,7 +264,9 @@ export function ProductDetailPage({ slug }: { slug: string }) {
               <span className="text-[#7D6B5D] tabular-nums">
                 SKU: {activeVariation?.sku} ·{' '}
                 {isUnavailable ? (
-                  <span className="text-[#991B1B] font-semibold">Out of Stock</span>
+                  <span className="inline-block bg-[#351201] text-[#F3D4AF] text-[11px] font-semibold px-2 py-0.5 rounded">
+                    Coming Soon
+                  </span>
                 ) : (
                   <span className="text-[#2D6A4F] font-semibold">
                     {liveStock} available
@@ -287,7 +296,7 @@ export function ProductDetailPage({ slug }: { slug: string }) {
                     />
                     <span>{v.colorName}</span>
                     {vStock === 0 && (
-                      <span className="text-[10px] text-[#991B1B]">(Sold out)</span>
+                      <span className="text-[10px] text-[#351201] font-semibold">(Coming Soon)</span>
                     )}
                   </button>
                 );
@@ -333,10 +342,10 @@ export function ProductDetailPage({ slug }: { slug: string }) {
                   const ok = addToCart(product, activeVariation, quantity);
                   if (ok) setCartOpen(true);
                 }}
-                className="py-3.5 px-6 rounded-xl bg-[#14110F] text-[#FAF6F0] text-sm font-semibold hover:bg-[#3D2B1F] disabled:bg-[#D5C9B8] disabled:text-[#7D6B5D] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+                className="py-3.5 px-6 rounded-xl bg-[#14110F] text-[#FAF6F0] text-sm font-semibold hover:bg-[#3D2B1F] disabled:bg-[#351201] disabled:text-[#F3D4AF] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
               >
-                <ShoppingBag className="w-4 h-4 text-[#C89B54]" />
-                <span>{isUnavailable ? 'Out of Stock' : 'Add to Bag'}</span>
+                <ShoppingBag className={`w-4 h-4 ${isUnavailable ? 'text-[#F3D4AF]' : 'text-[#C89B54]'}`} />
+                <span>{isUnavailable ? 'Coming Soon' : 'Add to Bag'}</span>
               </button>
 
               <button

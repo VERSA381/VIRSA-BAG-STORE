@@ -52,13 +52,20 @@ export function QuickViewModal() {
 
         {/* Left Image */}
         <div className="bg-[#F5EFE6] p-5 flex flex-col gap-3">
-          <div className="aspect-square rounded-xl overflow-hidden bg-white">
+          <div className="relative aspect-square rounded-xl overflow-hidden bg-white">
             <img
               src={mainImage}
               alt={`${quickViewProduct.name} - ${activeVariation?.colorName}`}
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover object-center"
             />
+            {unavailable && (
+              <div className="absolute inset-0 bg-[#14110F]/40 flex items-center justify-center pointer-events-none">
+                <span className="bg-[#351201] text-[#F3D4AF] text-xs font-semibold uppercase tracking-widest px-4 py-1.5 rounded shadow-sm">
+                  Coming Soon
+                </span>
+              </div>
+            )}
           </div>
           {images.length > 1 && (
             <div className="flex gap-2">
@@ -121,7 +128,7 @@ export function QuickViewModal() {
                   Color: <strong className="text-[#14110F]">{activeVariation?.colorName}</strong>
                 </span>
                 <span className="text-[#7D6B5D] tabular-nums">
-                  {unavailable ? 'Out of stock' : `${liveStock} in stock · ${activeVariation?.sku}`}
+                  {unavailable ? 'Coming Soon' : `${liveStock} in stock · ${activeVariation?.sku}`}
                 </span>
               </div>
               <div className="flex flex-wrap gap-2.5">
@@ -184,10 +191,10 @@ export function QuickViewModal() {
                     setCartOpen(true);
                   }
                 }}
-                className="flex-1 h-10 px-5 rounded-lg bg-[#14110F] text-[#FAF6F0] text-sm font-medium hover:bg-[#3D2B1F] disabled:bg-[#D5C9B8] disabled:text-[#7D6B5D] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+                className="flex-1 h-10 px-5 rounded-lg bg-[#14110F] text-[#FAF6F0] text-sm font-medium hover:bg-[#3D2B1F] disabled:bg-[#351201] disabled:text-[#F3D4AF] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
               >
-                <ShoppingBag className="w-4 h-4 text-[#C89B54]" />
-                <span>{unavailable ? 'Sold Out' : 'Add to Bag'}</span>
+                <ShoppingBag className={`w-4 h-4 ${unavailable ? 'text-[#F3D4AF]' : 'text-[#C89B54]'}`} />
+                <span>{unavailable ? 'Coming Soon' : 'Add to Bag'}</span>
               </button>
             </div>
 

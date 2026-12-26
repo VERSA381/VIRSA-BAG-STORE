@@ -16,11 +16,6 @@ export function ProductCard({ product }: ProductCardProps) {
   const activeVariation = product.variations[selectedVariantIndex] || product.variations[0];
   const displayImage = activeVariation?.images[0] || '';
   const liveStock = activeVariation ? getVariationLiveStock(product, activeVariation) : 0;
-  const totalLiveStock = product.variations.reduce(
-    (sum, v) => sum + getVariationLiveStock(product, v),
-    0,
-  );
-  const isOutOfStock = !product.isActive || totalLiveStock <= 0;
   const isVariantOutOfStock = !product.isActive || liveStock <= 0;
 
   const editorialLabel = product.isBestSeller
@@ -78,10 +73,10 @@ export function ProductCard({ product }: ProductCardProps) {
           <Eye className="w-4 h-4" />
         </button>
 
-        {isOutOfStock && (
-          <div className="absolute inset-0 bg-[#14110F]/45 flex items-center justify-center">
-            <span className="bg-[#FAF6F0] text-[#14110F] text-xs font-semibold uppercase tracking-widest px-4 py-1.5 rounded">
-              Sold Out
+        {isVariantOutOfStock && (
+          <div className="absolute inset-0 bg-[#14110F]/40 flex items-center justify-center pointer-events-none">
+            <span className="bg-[#351201] text-[#F3D4AF] text-xs font-semibold uppercase tracking-widest px-4 py-1.5 rounded shadow-sm">
+              Coming Soon
             </span>
           </div>
         )}
@@ -151,7 +146,7 @@ export function ProductCard({ product }: ProductCardProps) {
               )}
             </div>
             <span className="text-[11px] text-[#7D6B5D] tabular-nums">
-              {isVariantOutOfStock ? 'Out of stock' : `${liveStock} left`}
+              {isVariantOutOfStock ? 'Coming Soon' : `${liveStock} left`}
             </span>
           </div>
 
@@ -163,10 +158,10 @@ export function ProductCard({ product }: ProductCardProps) {
               const ok = addToCart(product, activeVariation, 1);
               if (ok) setCartOpen(true);
             }}
-            className="w-full py-2.5 px-4 rounded-lg bg-[#14110F] text-[#FAF6F0] text-xs font-medium tracking-wide hover:bg-[#3D2B1F] disabled:bg-[#D5C9B8] disabled:text-[#7D6B5D] disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full py-2.5 px-4 rounded-lg bg-[#14110F] text-[#FAF6F0] text-xs font-medium tracking-wide hover:bg-[#3D2B1F] disabled:bg-[#351201] disabled:text-[#F3D4AF] disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 cursor-pointer"
           >
-            <ShoppingBag className="w-3.5 h-3.5 text-[#C89B54]" />
-            <span>{isVariantOutOfStock ? 'Unavailable' : 'Add to Bag'}</span>
+            <ShoppingBag className={`w-3.5 h-3.5 ${isVariantOutOfStock ? 'text-[#F3D4AF]' : 'text-[#C89B54]'}`} />
+            <span>{isVariantOutOfStock ? 'Coming Soon' : 'Add to Bag'}</span>
           </button>
         </div>
       </div>
